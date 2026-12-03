@@ -19,20 +19,25 @@
                     <img src="{{ asset('src/gambar/logo.png') }}" alt="NTN INDUSTRIES Logo" class="h-8 lg:h-12">
                 </a>
 
-                <div class="hidden lg:flex flex-grow items-center justify-end">
-                    <ul class="flex space-x-8 text-lg font-medium">
-                        <!-- <li><a href="{{ route('home') }}" class="text-gray-300 hover:text-secondary transition">Home</a></li> -->
-                        <!-- <li><a href="index.php#services" class="text-gray-300 hover:text-secondary transition">Layanan</a></li> -->
-                        <!-- <li><a href="index.php#contact" class="text-gray-300 hover:text-secondary transition">Kontak</a></li> -->
-                    </ul>
-                    <a href="{{ route('home') }}#register" class="text-white font-semibold py-2 px-4 rounded-lg transition transform hover:scale-105"
-                       style="background-color: rgba(74, 144, 226, 0.6); backdrop-filter: blur(5px); border: 1px solid rgba(255, 255, 255, 0.5);">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px;">
+                    @if (auth()->check() && auth()->user()->isAdmin())
+                        <a href="{{ route('admin.products.index') }}"
+                        style="background-color: #4a90e2; color: #0f172a; font-weight: 700; padding: 9px 16px; border-radius: 8px; text-decoration: none; font-size: 14px;">
+                            Kelola Katalog (Admin)
+                        </a>
+                    @endif
+
+                    <a href="{{ route('home') }}"
+                    style="color: #ffffff; font-weight: 600; padding: 9px 16px; border-radius: 8px; text-decoration: none; font-size: 14px; background-color: rgba(74, 144, 226, 0.6); border: 1px solid rgba(255, 255, 255, 0.45);">
                         Kembali
                     </a>
-                    <a href="{{ route('logout') }}" class="text-white font-semibold py-2 px-4 rounded-lg transition transform hover:scale-105"
-                       style="margin-left: 1rem; background-color: rgba(255, 255, 255, 0.15); backdrop-filter: blur(5px); border: 1px solid rgba(255, 255, 255, 0.3);">
-                        Logout
-                    </a>
+
+                    @auth
+                        <a href="{{ route('logout') }}"
+                        style="color: #ffffff; font-weight: 600; padding: 9px 16px; border-radius: 8px; text-decoration: none; font-size: 14px; background-color: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.3);">
+                            Logout
+                        </a>
+                    @endauth
                 </div>
 
             </div>
@@ -45,9 +50,16 @@
 
             <div id="product-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
                 @forelse ($products as $product)
+                    @php
+                        $imageSrc = $product->gambar
+                            ? (str_starts_with($product->gambar, 'products/')
+                                ? asset('storage/' . $product->gambar)
+                                : asset(ltrim($product->gambar, '/')))
+                            : asset('src/gambar/logo.png');
+                    @endphp
                     <div class="bg-gray-800 rounded-lg overflow-hidden shadow-xl transition transform hover:scale-[1.03]">
                         <div class="h-64 flex items-center justify-center bg-gray-700/50 p-4">
-                            <img src="{{ asset(ltrim($product->gambar ?: 'src/gambar/logo.png', '/')) }}"
+                            <img src="{{ $imageSrc }}"
                                  alt="{{ $product->nama }}"
                                  class="h-full max-w-full object-contain">
                         </div>
