@@ -178,7 +178,7 @@ class AuthController extends Controller
 
         $next = $request->session()->get('next');
         Auth::login($user);
-        $request->session()->forget('next');
+        $request->session()->regenerate();
 
         return redirect(($next && isset($nextPages[$next])) ? $nextPages[$next]['url'] : route('home'));
     }
@@ -188,6 +188,7 @@ class AuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        $request->session()->regenerate();
 
         return redirect()->route('home');
     }

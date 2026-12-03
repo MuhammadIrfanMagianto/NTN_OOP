@@ -4,13 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class ProductController extends Controller
 {
-    // READ ALL: GET /products (Web) & GET /api/products (API)
+    // Katalog Customer (Web) & GET /api/products (API)
     public function index(Request $request)
     {
-        $products = Product::all();
+        $products = Product::latest()->get();
 
         if ($request->is('api/*') || $request->expectsJson()) {
             return response()->json([
@@ -21,13 +22,21 @@ class ProductController extends Controller
         return view('products', compact('products'));
     }
 
-    // FORM CREATE: GET /products/create (Web)
-    public function create()
+    // Halaman Daftar Kelola Katalog (Khusus Admin)
+    public function adminIndex()
     {
-        return view('products.create');
+        $products = Product::latest()->get();
+
+        return view('admin.products.index', compact('products'));
     }
 
-    // CREATE: POST /products (Web) & POST /api/products (API)
+    // Form Tambah Produk + Upload Gambar (Khusus Admin)
+    public function create()
+    {
+        return view('admin.products.create');
+    }
+
+    // Proses Simpan Produk & Upload File ke Storage
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -36,62 +45,68 @@ class ProductController extends Controller
             'harga'     => 'required|numeric|min:0',
             'stok'      => 'nullable|integer|min:0',
             'deskripsi' => 'required|string',
-            'gambar'    => 'nullable|string|max:255',
+            'gambar'    => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ], [
+            'gambar.required' => 'Foto produk wajib diunggah.',
+            'gambar.image'    => 'File yang diunggah harus berupa gambar.',
+            'gambar.mimes'    => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
+            'gambar.max'      => 'Ukuran gambar maksimal 2 MB (2048 KB).',
         ]);
+
+        if ($request->hasFile('gambar')) {
+            // Simpan file fisik ke storage/app/public/products
+            // dan simpan path relatif (contoh: products/abc123.jpg) ke database
+            $validated['gambar'] = $request->file('gambar')->store('products', 'public');
+        }
 
         $product = Product::create($validated);
 
         if ($request->is('api/*') || $request->expectsJson()) {
             return response()->json([
-                'message' => 'Produk berhasil ditambahkan.',
+                'message' => 'Produk dan gambar berhasil diunggah.',
                 'data'    => $product,
             ], 201);
         }
 
-        return redirect()->route('products')->with('success', 'Produk berhasil ditambahkan.');
+        return redirect()->route('admin.products.index')
+            ->with('success', 'Produk baru berhasil ditambahkan ke katalog.');
     }
 
-    // READ DETAIL: GET /products/{id} (Web) & GET /api/products/{id} (API)
+    // Detail Produk
     public function show(Request $request, int|string $id)
     {
         $product = Product::find($id);
 
         if (!$product) {
             if ($request->is('api/*') || $request->expectsJson()) {
-                return response()->json([
-                    'message' => 'Produk tidak ditemukan.',
-                ], 404);
+                return response()->json(['message' => 'Produk tidak ditemukan.'], 404);
             }
             abort(404);
         }
 
         if ($request->is('api/*') || $request->expectsJson()) {
-            return response()->json([
-                'data' => $product,
-            ], 200);
+            return response()->json(['data' => $product], 200);
         }
 
         return view('products.show', compact('product'));
     }
 
-    // FORM EDIT: GET /products/{id}/edit (Web)
+    // Form Edit Produk (Khusus Admin)
     public function edit(int|string $id)
     {
         $product = Product::findOrFail($id);
 
-        return view('products.edit', compact('product'));
+        return view('admin.products.edit', compact('product'));
     }
 
-    // UPDATE: PUT/PATCH /products/{id} (Web) & PUT/PATCH /api/products/{id} (API)
+    // Proses Update Produk & Ganti File Gambar (Opsional)
     public function update(Request $request, int|string $id)
     {
         $product = Product::find($id);
 
         if (!$product) {
             if ($request->is('api/*') || $request->expectsJson()) {
-                return response()->json([
-                    'message' => 'Produk tidak ditemukan.',
-                ], 404);
+                return response()->json(['message' => 'Produk tidak ditemukan.'], 404);
             }
             abort(404);
         }
@@ -102,8 +117,23 @@ class ProductController extends Controller
             'harga'     => 'required|numeric|min:0',
             'stok'      => 'nullable|integer|min:0',
             'deskripsi' => 'required|string',
-            'gambar'    => 'nullable|string|max:255',
+            'gambar'    => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ], [
+            'gambar.image' => 'File yang diunggah harus berupa gambar.',
+            'gambar.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
+            'gambar.max'   => 'Ukuran gambar maksimal 2 MB (2048 KB).',
         ]);
+
+        if ($request->hasFile('gambar')) {
+            // Hapus gambar lama jika berasal dari folder storage (products/...)
+            if ($product->gambar && str_starts_with($product->gambar, 'products/')) {
+                Storage::disk('public')->delete($product->gambar);
+            }
+
+            $validated['gambar'] = $request->file('gambar')->store('products', 'public');
+        } else {
+            unset($validated['gambar']);
+        }
 
         $product->update($validated);
 
@@ -114,31 +144,33 @@ class ProductController extends Controller
             ], 200);
         }
 
-        return redirect()->route('products')->with('success', 'Produk berhasil diperbarui.');
+        return redirect()->route('admin.products.index')
+            ->with('success', 'Produk berhasil diperbarui.');
     }
 
-    // DELETE: DELETE /products/{id} (Web) & DELETE /api/products/{id} (API)
+    // Hapus Produk & File Fisik dari Storage
     public function destroy(Request $request, int|string $id)
     {
         $product = Product::find($id);
 
         if (!$product) {
             if ($request->is('api/*') || $request->expectsJson()) {
-                return response()->json([
-                    'message' => 'Produk tidak ditemukan.',
-                ], 404);
+                return response()->json(['message' => 'Produk tidak ditemukan.'], 404);
             }
             abort(404);
+        }
+
+        if ($product->gambar && str_starts_with($product->gambar, 'products/')) {
+            Storage::disk('public')->delete($product->gambar);
         }
 
         $product->delete();
 
         if ($request->is('api/*') || $request->expectsJson()) {
-            return response()->json([
-                'message' => 'Produk berhasil dihapus.',
-            ], 200);
+            return response()->json(['message' => 'Produk dan gambar berhasil dihapus.'], 200);
         }
 
-        return redirect()->route('products')->with('success', 'Produk berhasil dihapus.');
+        return redirect()->route('admin.products.index')
+            ->with('success', 'Produk berhasil dihapus.');
     }
 }

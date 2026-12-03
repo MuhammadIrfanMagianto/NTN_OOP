@@ -21,6 +21,11 @@ class User extends Authenticatable implements JWTSubject
 
     protected $hidden = ['password'];
 
+    public function isAdmin() : bool
+    {
+        return $this->role === 'admin';
+    }
+
     // Tabel lama tidak punya kolom remember_token
     public function getRememberTokenName()
     {
